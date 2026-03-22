@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Brazo Robótico Cartesiano</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+            background: linear-gradient(135deg, #f5e6d3 0%, #d4a574 25%, #c9a961 50%, #b8975a 75%, #9d7e4a 100%);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            min-height: 100vh;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .container {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            position: relative;
+        }
+
+        /* Página Principal */
+        #mainPage {
+            text-align: center;
+            animation: fadeIn 0.8s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .main-title {
+            font-size: 5rem;
+            font-weight: 900;
+            background: linear-gradient(45deg, #ffffff, #fff9e6, #ffe4b3, #ffd700);
+            background-size: 300% 300%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: textGradient 3s ease infinite;
+            margin-bottom: 20px;
+            text-shadow: 0 0 60px rgba(255,215,0,0.3);
+        }
+
+        @keyframes textGradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .subtitle {
+            font-size: 1.8rem;
+            color: #fff;
+            margin-bottom: 60px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+
+        .button-container {
+            display: flex;
+            gap: 40px;
+            margin-top: 40px;
+            justify-content: center;
+        }
+
+        .mode-button {
+            position: relative;
+            padding: 30px 60px;
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #d4a574 0%, #b8975a 100%);
+            box-shadow: 0 10px 40px rgba(212, 165, 116, 0.4);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            overflow: hidden;
+        }
+
+        .mode-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        .mode-button:hover::before {
+            left: 100%;
+        }
+
+        .mode-button:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 15px 50px rgba(212, 165, 116, 0.6);
+        }
+
+        .mode-button:active {
+            transform: translateY(-2px) scale(1.02);
+        }
+
+        #manualBtn {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            box-shadow: 0 10px 40px rgba(240, 147, 251, 0.4);
+        }
+
+        #manualBtn:hover {
+            box-shadow: 0 15px 50px rgba(240, 147, 251, 0.6);
+        }
+
+        #autoBtn {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            box-shadow: 0 10px 40px rgba(79, 172, 254, 0.4);
+            display: none; /* ⭐ OCULTAR MODO AUTOMÁTICO */
+        }
+
+        #autoBtn:hover {
+            box-shadow: 0 15px 50px rgba(79, 172, 254, 0.6);
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: absolute;
+            bottom: 120%;
+            left: 50%;
+            transform: translateX(-50%) translateY(10px);
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            color: #333;
+            padding: 20px 25px;
+            border-radius: 15px;
+            font-size: 1.1rem;
+            font-weight: 500;
+            width: 350px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            z-index: 100;
+        }
+
+        .tooltip::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 10px solid transparent;
+            border-top-color: rgba(255, 255, 255, 0.95);
+        }
+
+        .mode-button:hover .tooltip {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Páginas de Modo */
+        .mode-page {
+            display: none;
+            text-align: center;
+            width: 100%;
+            max-width: 1400px;
+            animation: slideIn 0.6s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(100px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .mode-page.active {
+            display: block;
+        }
+
+        /* Botón Home */
+        .home-button {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #fff 0%, #f0f0f0 100%);
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .home-button:hover {
+            transform: scale(1.1) rotate(10deg);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+        }
+
+        .home-button.visible {
+            display: flex;
+        }
+
+        .home-icon {
+            font-size: 2rem;
+        }
+
+        /* Indicador de conexión ESP32 */
+        .connection-indicator {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 15px 25px;
+            border-radius: 50px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            z-index: 1000;
+            transition: all 0.3s ease;
+        }
+
+        .status-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            animation: pulse 2s ease infinite;
+        }
+
+        .status-dot.connected {
+            background: #4caf50;
+            box-shadow: 0 0 15px rgba(76, 175, 80, 0.6);
+        }
+
+        .status-dot.disconnected {
+            background: #f44336;
+            box-shadow: 0 0 15px rgba(244, 67, 54, 0.6);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .status-text {
+            color: #333;
+        }
+
+        /* Overlay de bloqueo */
+        .lock-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .lock-overlay.active {
+            display: flex;
+        }
+
+        .lock-message {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 40px 60px;
+            border-radius: 30px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+        }
+
+        .lock-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+
+        .lock-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .lock-text {
+            font-size: 1.3rem;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        /* Botones deshabilitados */
+        .mode-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .mode-button:disabled:hover {
+            transform: none;
+            box-shadow: 0 10px 40px rgba(212, 165, 116, 0.4);
+        }
+
+        /* ============ ESTILOS MODO MANUAL ============ */
+        .manual-header {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(20px);
+            border-radius: 30px;
+            padding: 30px 50px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            border: 2px solid rgba(255,255,255,0.2);
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        .manual-title {
+            font-size: 3rem;
+            font-weight: 800;
+            color: white;
+            margin-bottom: 10px;
+            text-shadow: 0 5px 20px rgba(0,0,0,0.3);
+        }
+
+        .manual-subtitle {
+            font-size: 1.4rem;
+            color: white;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .manual-content {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+            justify-content: center;
+        }
+
+        .grid-container {
+            background: white;
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            border: 3px solid rgba(255,255,255,0.3);
+        }
+
+        #drawingCanvas {
+            display: block;
+            border: 2px solid #333;
+            cursor: crosshair;
+            image-rendering: pixelated;
+        }
+
+        .controls-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 280px;
+        }
+
+        .control-button {
+            padding: 18px 30px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: white;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .control-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        .control-button:hover::before {
+            left: 100%;
+        }
+
+        .start-button {
+            background: linear-gradient(135deg, #4caf50 0%, #45a049 100%);
+        }
+
+        .start-button:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(76, 175, 80, 0.5);
+        }
+
+        .stop-button {
+            background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+        }
+
+        .stop-button:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(255, 152, 0, 0.5);
+        }
+
+        .send-button {
+            background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%);
+        }
+
+        .send-button:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(33, 150, 243, 0.5);
+        }
+
+        .clear-button {
+            background: linear-gradient(135deg, #f44336 0%, #d32f2f 100%);
+        }
+
+        .clear-button:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(244, 67, 54, 0.5);
+        }
+
+        .control-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background: linear-gradient(135deg, #999 0%, #666 100%);
+        }
+
+        .info-panel {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            border: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            color: white;
+            font-size: 1.1rem;
+        }
+
+        .info-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .info-label {
+            font-weight: 600;
+        }
+
+        .info-value {
+            font-weight: 400;
+            color: #ffffff;
+        }
+
+        .instructions {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            border: 2px solid rgba(255,255,255,0.2);
+            color: white;
+        }
+
+        .instructions h4 {
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+            color: white;
+        }
+
+        .instructions ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .instructions li {
+            margin-bottom: 10px;
+            padding-left: 20px;
+            position: relative;
+            line-height: 1.6;
+        }
+
+        .instructions li::before {
+            content: '•';
+            position: absolute;
+            left: 5px;
+            color: #ffd700;
+            font-size: 1.4rem;
+        }
+
+        .instructions strong {
+            color: #ffd700;
+        }
+
+        /* ============ ESTILOS MODO AUTOMÁTICO ============ */
+        .auto-header {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(20px);
+            border-radius: 30px;
+            padding: 40px 60px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            border: 2px solid rgba(255,255,255,0.2);
+            margin-bottom: 50px;
+            text-align: center;
+        }
+
+        .auto-title {
+            font-size: 3.5rem;
+            font-weight: 800;
+            color: white;
+            margin-bottom: 15px;
+            text-shadow: 0 5px 20px rgba(0,0,0,0.3);
+        }
+
+        .auto-subtitle {
+            font-size: 1.6rem;
+            color: white;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .figures-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 30px;
+            margin-bottom: 50px;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .figure-button {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 25px;
+            padding: 30px 20px;
+            cursor: pointer;
+            transition: all 0.4s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .figure-button::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.5s ease, height 0.5s ease;
+        }
+
+        .figure-button:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .figure-button:hover {
+            transform: translateY(-10px);
+            border-color: rgba(255, 255, 255, 0.6);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .figure-button.selected {
+            background: linear-gradient(135deg, rgba(79, 172, 254, 0.3), rgba(0, 242, 254, 0.3));
+            border-color: #4facfe;
+            border-width: 4px;
+            box-shadow: 0 0 30px rgba(79, 172, 254, 0.6), 0 15px 40px rgba(0,0,0,0.3);
+            transform: scale(1.05);
+        }
+
+        .figure-icon {
+            width: 80px;
+            height: 80px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .rectangle-icon {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            border-radius: 8px;
+            width: 100px;
+            height: 60px;
+        }
+
+        .square-icon {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            border-radius: 8px;
+            width: 80px;
+            height: 80px;
+        }
+
+        .triangle-icon {
+            width: 0;
+            height: 0;
+            border-left: 40px solid transparent;
+            border-right: 40px solid transparent;
+            border-bottom: 80px solid #ffd700;
+            background: none;
+        }
+
+        .circle-icon {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            border-radius: 50%;
+        }
+
+        .figure-name {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: white;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            position: relative;
+            z-index: 1;
+        }
+
+        .send-figure-button {
+            padding: 20px 50px;
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            box-shadow: 0 10px 40px rgba(102, 126, 234, 0.4);
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .send-figure-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background: linear-gradient(135deg, #999 0%, #666 100%);
+        }
+
+        .send-figure-button:not(:disabled):hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 15px 50px rgba(102, 126, 234, 0.6);
+        }
+
+        .send-figure-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        .send-figure-button:not(:disabled):hover::before {
+            left: 100%;
+        }
+
+        /* ============ RESPONSIVE ============ */
+        @media (max-width: 768px) {
+            .main-title {
+                font-size: 3rem;
+            }
+
+            .subtitle {
+                font-size: 1.4rem;
+            }
+
+            .button-container {
+                flex-direction: column;
+                gap: 20px;
+            }
+
+            .mode-button {
+                width: 100%;
+            }
+
+            .tooltip {
+                width: 250px;
+            }
+
+            .auto-header {
+                padding: 30px 40px;
+            }
+
+            .auto-title {
+                font-size: 2.5rem;
+            }
+
+            .auto-subtitle {
+                font-size: 1.3rem;
+            }
+
+            .figures-container {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 20px;
+            }
+
+            .send-figure-button {
+                width: 90%;
+            }
+
+            .manual-content {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .controls-container {
+                width: 100%;
+                max-width: 400px;
+            }
+
+            #drawingCanvas {
+                width: 100%;
+                height: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Indicador de conexión ESP32 -->
+        <div class="connection-indicator">
+            <div class="status-dot disconnected" id="statusDot"></div>
+            <span class="status-text" id="statusText">ESP32 Desconectada</span>
+        </div>
+
+        <!-- Overlay de bloqueo -->
+        <div class="lock-overlay active" id="lockOverlay">
+            <div class="lock-message">
+                <div class="lock-icon">🔒</div>
+                <div class="lock-title">Conexión Requerida</div>
+                <div class="lock-text">
+                    Debes conectar el ESP32 por puerto COM<br>
+                    para poder utilizar la interfaz de control
+                </div>
+            </div>
+        </div>
+
+        <!-- Botón Home -->
+        <button class="home-button" id="homeBtn">
+            <span class="home-icon">🏠</span>
+        </button>
+
+        <!-- Página Principal -->
+        <div id="mainPage">
+            <h1 class="main-title">BRAZO ROBÓTICO</h1>
+            <p class="subtitle">Control de Manipulador Cartesiano</p>
+            
+            <div class="button-container">
+                <button class="mode-button" id="manualBtn">
+                    MODO MANUAL
+                    <div class="tooltip">
+                        Dibuja con precisión usando las flechas del teclado. ¡Ahora con trazado optimizado!
+                    </div>
+                </button>
+                
+                <button class="mode-button" id="autoBtn">
+                    MODO AUTOMÁTICO
+                    <div class="tooltip">
+                        Selecciona entre 4 figuras geométricas perfectas predeterminadas
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Página Modo Manual -->
+        <div class="mode-page" id="manualPage">
+            <div class="manual-header">
+                <h2 class="manual-title">🎨 MODO MANUAL</h2>
+                <p class="manual-subtitle">¡Dibuja con precisión mejorada!</p>
+            </div>
+            
+            <div class="manual-content">
+                <div class="grid-container">
+                    <canvas id="drawingCanvas" width="600" height="600"></canvas>
+                </div>
+                
+                <div class="controls-container">
+                    <button class="control-button start-button" id="startDrawBtn">
+                        ▶ Iniciar a Dibujar
+                    </button>
+                    
+                    <button class="control-button stop-button" id="stopDrawBtn" disabled>
+                        ⏸ Parar de Dibujar
+                    </button>
+                    
+                    <button class="control-button clear-button" id="clearDrawBtn" disabled>
+                        🗑️ Limpiar Canvas
+                    </button>
+                    
+                    <button class="control-button send-button" id="sendDrawBtn" disabled>
+                        📤 Enviar Dibujo
+                    </button>
+                    
+                    <div class="info-panel">
+                        <div class="info-item">
+                            <span class="info-label">Estado:</span>
+                            <span class="info-value" id="drawStatus">Detenido</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Posición X:</span>
+                            <span class="info-value" id="posX">11.0 cm</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Posición Y:</span>
+                            <span class="info-value" id="posY">11.0 cm</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Puntos:</span>
+                            <span class="info-value" id="pointCount">0</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Optimizado:</span>
+                            <span class="info-value" id="optimizedCount">0</span>
+                        </div>
+                    </div>
+                    
+                    <div class="instructions">
+                        <h4>📋 Instrucciones:</h4>
+                        <ul>
+                            <li>Usa <strong>flechas ⬆⬇⬅➡</strong> para moverte</li>
+                            <li>Cada movimiento es <strong>1mm</strong></li>
+                            <li>Área: <strong>20cm × 20cm</strong></li>
+                            <li>Inicio: <strong>(11cm, 11cm)</strong></li>
+                            <li><strong>Zona roja</strong> = fuera de alcance</li>
+                            <li>✨ <strong>Optimización automática</strong> de trayectoria</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Página Modo Automático -->
+        <div class="mode-page" id="autoPage">
+            <div class="auto-header">
+                <h2 class="auto-title">🤖 MODO AUTOMÁTICO</h2>
+                <p class="auto-subtitle">¡Selecciona tu figura favorita!</p>
+            </div>
+            
+            <div class="figures-container">
+                <button class="figure-button" data-figure="circulo">
+                    <div class="figure-icon circle-icon"></div>
+                    <span class="figure-name">Círculo</span>
+                </button>
+            </div>
+            
+            <button class="send-figure-button" id="sendFigureBtn" disabled>
+                Enviar Figura
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Referencias a elementos principales
+        const mainPage = document.getElementById('mainPage');
+        const manualPage = document.getElementById('manualPage');
+        const autoPage = document.getElementById('autoPage');
+        const homeBtn = document.getElementById('homeBtn');
+        const manualBtn = document.getElementById('manualBtn');
+        const autoBtn = document.getElementById('autoBtn');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const lockOverlay = document.getElementById('lockOverlay');
+        
+        // Referencias para modo automático
+        const figureButtons = document.querySelectorAll('.figure-button');
+        const sendFigureBtn = document.getElementById('sendFigureBtn');
+        
+        // Referencias para modo manual
+        const canvas = document.getElementById('drawingCanvas');
+        const ctx = canvas ? canvas.getContext('2d') : null;
+        const startDrawBtn = document.getElementById('startDrawBtn');
+        const stopDrawBtn = document.getElementById('stopDrawBtn');
+        const clearDrawBtn = document.getElementById('clearDrawBtn');
+        const sendDrawBtn = document.getElementById('sendDrawBtn');
+        const drawStatus = document.getElementById('drawStatus');
+        const posXDisplay = document.getElementById('posX');
+        const posYDisplay = document.getElementById('posY');
+        const pointCountDisplay = document.getElementById('pointCount');
+        const optimizedCountDisplay = document.getElementById('optimizedCount');
+        
+        let isConnected = false;
+        let selectedFigure = null;
+        
+        // Variables del modo manual
+        let isDrawing = false;
+        let currentX = 110; // Posición inicial en mm (11cm = 110mm)
+        let currentY = 110; // Posición inicial en mm (11cm = 110mm)
+        let path = []; // Array de puntos [x, y]
+        const gridSize = 200; // 20cm = 200mm
+        const pixelsPerMm = 3; // 3 píxeles por milímetro = 600px para 200mm
+        const canvasSize = gridSize * pixelsPerMm; // 600px
+        
+        // Radio límite del brazo robótico
+        const limitRadius = 200; // 20cm = 200mm
+
+        // ========== ⚡ FUNCIONES DE OPTIMIZACIÓN ==========
+        
+        // Calcular distancia euclidiana entre dos puntos
+        function distancia(x1, y1, x2, y2) {
+            return Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+        }
+        
+        // ⚡ NUEVA: Simplificación de trayectoria usando algoritmo Ramer-Douglas-Peucker
+        function simplificarTrayectoria(puntos, tolerancia = 2.0) {
+            if (puntos.length <= 2) return puntos;
+            
+            // Encontrar el punto con máxima distancia perpendicular
+            let dmax = 0;
+            let index = 0;
+            const end = puntos.length - 1;
+            
+            for (let i = 1; i < end; i++) {
+                const d = distanciaPerpendicular(
+                    puntos[i][0], puntos[i][1],
+                    puntos[0][0], puntos[0][1],
+                    puntos[end][0], puntos[end][1]
+                );
+                if (d > dmax) {
+                    index = i;
+                    dmax = d;
+                }
+            }
+            
+            // Si la distancia máxima es mayor que tolerancia, recursivamente simplificar
+            if (dmax > tolerancia) {
+                const recResults1 = simplificarTrayectoria(puntos.slice(0, index + 1), tolerancia);
+                const recResults2 = simplificarTrayectoria(puntos.slice(index), tolerancia);
+                
+                return recResults1.slice(0, -1).concat(recResults2);
+            } else {
+                return [puntos[0], puntos[end]];
+            }
+        }
+        
+        // Calcular distancia perpendicular de un punto a una línea
+        function distanciaPerpendicular(px, py, x1, y1, x2, y2) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            
+            if (dx === 0 && dy === 0) {
+                return distancia(px, py, x1, y1);
+            }
+            
+            const num = Math.abs(dy * px - dx * py + x2 * y1 - y2 * x1);
+            const den = Math.sqrt(dx * dx + dy * dy);
+            
+            return num / den;
+        }
+        
+        // ⚡ NUEVA: Eliminar puntos duplicados consecutivos
+        function eliminarDuplicados(puntos) {
+            if (puntos.length === 0) return [];
+            
+            const resultado = [puntos[0]];
+            
+            for (let i = 1; i < puntos.length; i++) {
+                const [x1, y1] = puntos[i - 1];
+                const [x2, y2] = puntos[i];
+                
+                // Solo agregar si es diferente del anterior
+                if (x1 !== x2 || y1 !== y2) {
+                    resultado.push(puntos[i]);
+                }
+            }
+            
+            return resultado;
+        }
+        
+        // ⚡ OPTIMIZACIÓN COMPLETA DE TRAYECTORIA
+        function optimizarTrayectoria(puntos) {
+            console.log('📊 Optimizando trayectoria...');
+            console.log('   Puntos originales:', puntos.length);
+            
+            // Paso 1: Eliminar duplicados
+            let optimizado = eliminarDuplicados(puntos);
+            console.log('   Después de eliminar duplicados:', optimizado.length);
+            
+            // Paso 2: Simplificar usando Ramer-Douglas-Peucker
+            // Tolerancia de 1.5mm para mantener buena precisión
+            optimizado = simplificarTrayectoria(optimizado, 1.5);
+            console.log('   Después de simplificar:', optimizado.length);
+            
+            // Paso 3: Asegurar que el primer y último punto estén incluidos
+            if (puntos.length > 0 && optimizado.length > 0) {
+                if (optimizado[0][0] !== puntos[0][0] || optimizado[0][1] !== puntos[0][1]) {
+                    optimizado.unshift(puntos[0]);
+                }
+                const ultimo = puntos[puntos.length - 1];
+                const ultimoOpt = optimizado[optimizado.length - 1];
+                if (ultimoOpt[0] !== ultimo[0] || ultimoOpt[1] !== ultimo[1]) {
+                    optimizado.push(ultimo);
+                }
+            }
+            
+            console.log('✅ Optimización completa:', optimizado.length, 'puntos');
+            console.log('📉 Reducción:', ((1 - optimizado.length / puntos.length) * 100).toFixed(1) + '%');
+            
+            return optimizado;
+        }
+
+        // ========== FUNCIONES MODO MANUAL ==========
+        
+        // Inicializar canvas con cuadrícula milimetrada
+        function initCanvas() {
+            if (!ctx) return;
+            
+            // Limpiar canvas
+            ctx.clearRect(0, 0, canvasSize, canvasSize);
+            
+            // Fondo blanco
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, canvasSize, canvasSize);
+            
+            // Dibujar cuadrícula milimetrada
+            ctx.strokeStyle = '#ddd';
+            ctx.lineWidth = 0.5;
+            
+            for (let i = 0; i <= gridSize; i++) {
+                const pos = i * pixelsPerMm;
+                
+                if (i % 10 === 0) {
+                    ctx.strokeStyle = '#999';
+                    ctx.lineWidth = 1;
+                } else {
+                    ctx.strokeStyle = '#ddd';
+                    ctx.lineWidth = 0.5;
+                }
+                
+                ctx.beginPath();
+                ctx.moveTo(pos, 0);
+                ctx.lineTo(pos, canvasSize);
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.moveTo(0, pos);
+                ctx.lineTo(canvasSize, pos);
+                ctx.stroke();
+            }
+            
+            // Borde negro
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(0, 0, canvasSize, canvasSize);
+            
+            // Dibujar área límite del brazo
+            const arcCenterX = 0;
+            const arcCenterY = 0;
+            const arcRadiusPx = limitRadius * pixelsPerMm;
+            
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(arcCenterX, arcCenterY);
+            ctx.lineTo(canvasSize, arcCenterY);
+            ctx.lineTo(canvasSize, canvasSize);
+            ctx.lineTo(arcCenterX, canvasSize);
+            ctx.lineTo(arcCenterX, arcRadiusPx);
+            ctx.arc(arcCenterX, arcCenterY, arcRadiusPx, Math.PI / 2, 0, true);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(255, 0, 0, 0.2)';
+            ctx.fill();
+            ctx.restore();
+            
+            // Borde del área límite
+            ctx.strokeStyle = 'rgba(255, 0, 0, 0.9)';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([10, 5]);
+            ctx.beginPath();
+            ctx.arc(arcCenterX, arcCenterY, arcRadiusPx, 0, Math.PI / 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Dibujar punto inicial
+            drawPoint(currentX, currentY);
+        }
+
+        // Verificar si un punto está dentro del área límite
+        function isWithinLimit(x, y) {
+            const distance = Math.sqrt(Math.pow(x, 2) + Math.pow(y, 2));
+            return distance <= limitRadius;
+        }
+
+        // Dibujar punto en el canvas
+        function drawPoint(x, y) {
+            if (!ctx) return;
+            
+            const pixelX = x * pixelsPerMm;
+            const pixelY = y * pixelsPerMm;
+            
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(pixelX, pixelY, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Dibujar línea entre dos puntos
+        function drawLine(x1, y1, x2, y2) {
+            if (!ctx) return;
+            
+            const pixelX1 = x1 * pixelsPerMm;
+            const pixelY1 = y1 * pixelsPerMm;
+            const pixelX2 = x2 * pixelsPerMm;
+            const pixelY2 = y2 * pixelsPerMm;
+            
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(pixelX1, pixelY1);
+            ctx.lineTo(pixelX2, pixelY2);
+            ctx.stroke();
+        }
+
+        // Actualizar displays de información
+        function updateDisplays() {
+            if (posXDisplay) posXDisplay.textContent = (currentX / 10).toFixed(1) + ' cm';
+            if (posYDisplay) posYDisplay.textContent = (currentY / 10).toFixed(1) + ' cm';
+            if (pointCountDisplay) pointCountDisplay.textContent = path.length;
+        }
+
+        // Manejar teclas de flecha
+        function handleKeyPress(e) {
+            if (!isDrawing) return;
+            
+            const prevX = currentX;
+            const prevY = currentY;
+            let newX = currentX;
+            let newY = currentY;
+            
+            switch(e.key) {
+                case 'ArrowUp':
+                    e.preventDefault();
+                    newY = currentY - 1;
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    newY = currentY + 1;
+                    break;
+                case 'ArrowLeft':
+                    e.preventDefault();
+                    newX = currentX - 1;
+                    break;
+                case 'ArrowRight':
+                    e.preventDefault();
+                    newX = currentX + 1;
+                    break;
+                default:
+                    return;
+            }
+            
+            // Validar límites del canvas
+            if (newX < 0) newX = 0;
+            if (newX > gridSize - 1) newX = gridSize - 1;
+            if (newY < 0) newY = 0;
+            if (newY > gridSize - 1) newY = gridSize - 1;
+            
+            // Validar área límite del brazo
+            if (!isWithinLimit(newX, newY)) {
+                console.log('⚠️ Movimiento bloqueado: fuera del área límite');
+                return;
+            }
+            
+            // Actualizar posición
+            currentX = newX;
+            currentY = newY;
+            
+            // Guardar punto en el path
+            path.push([currentX, currentY]);
+            
+            // Dibujar línea desde posición anterior
+            drawLine(prevX, prevY, currentX, currentY);
+            drawPoint(currentX, currentY);
+            
+            updateDisplays();
+        }
+
+        // Botón: Iniciar a dibujar
+        if (startDrawBtn) {
+            startDrawBtn.addEventListener('click', () => {
+                isDrawing = true;
+                currentX = 110;
+                currentY = 110;
+                path = [[110, 110]];
+                
+                initCanvas();
+                
+                if (drawStatus) drawStatus.textContent = 'Dibujando ✏️';
+                startDrawBtn.disabled = true;
+                stopDrawBtn.disabled = false;
+                clearDrawBtn.disabled = false;
+                sendDrawBtn.disabled = true;
+                if (optimizedCountDisplay) optimizedCountDisplay.textContent = '0';
+                
+                updateDisplays();
+                
+                console.log('🎨 Modo dibujo activado - Posición inicial: (11cm, 11cm)');
+            });
+        }
+
+        // Botón: Parar de dibujar
+        if (stopDrawBtn) {
+            stopDrawBtn.addEventListener('click', () => {
+                isDrawing = false;
+                
+                if (drawStatus) drawStatus.textContent = 'Detenido ⏸';
+                startDrawBtn.disabled = false;
+                stopDrawBtn.disabled = true;
+                sendDrawBtn.disabled = path.length < 2;
+                
+                console.log('⏸ Modo dibujo desactivado');
+                console.log('📊 Total de puntos dibujados:', path.length);
+            });
+        }
+
+        // ⚡ NUEVO: Botón Limpiar Canvas
+        if (clearDrawBtn) {
+            clearDrawBtn.addEventListener('click', () => {
+                if (confirm('¿Seguro que quieres limpiar el canvas?')) {
+                    isDrawing = false;
+                    currentX = 110;
+                    currentY = 110;
+                    path = [];
+                    
+                    initCanvas();
+                    
+                    if (drawStatus) drawStatus.textContent = 'Detenido ⏸';
+                    startDrawBtn.disabled = false;
+                    stopDrawBtn.disabled = true;
+                    clearDrawBtn.disabled = true;
+                    sendDrawBtn.disabled = true;
+                    if (optimizedCountDisplay) optimizedCountDisplay.textContent = '0';
+                    
+                    updateDisplays();
+                    console.log('🗑️ Canvas limpiado');
+                }
+            });
+        }
+
+        // ⚡ MEJORADO: Botón Enviar dibujo con optimización
+        if (sendDrawBtn) {
+            sendDrawBtn.addEventListener('click', async () => {
+                if (path.length < 2 || !isConnected) return;
+
+                console.log('🚀 Preparando envío de dibujo...');
+                console.log('📊 Puntos originales:', path.length);
+
+                // ⚡ OPTIMIZAR TRAYECTORIA antes de enviar
+                const pathOptimizado = optimizarTrayectoria(path);
+                
+                // Actualizar display
+                if (optimizedCountDisplay) {
+                    optimizedCountDisplay.textContent = pathOptimizado.length;
+                }
+
+                try {
+                    const response = await fetch('/api/comando', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            modo: 'manual',
+                            path: pathOptimizado,  // ⚡ Enviar path optimizado
+                            totalPoints: pathOptimizado.length,
+                            originalPoints: path.length
+                        })
+                    });
+
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        console.log('✅ Dibujo enviado exitosamente');
+                        console.log('📉 Reducción de puntos:', 
+                                    ((1 - pathOptimizado.length / path.length) * 100).toFixed(1) + '%');
+                        
+                        sendDrawBtn.textContent = '✓ Enviado';
+                        sendDrawBtn.style.background = 'linear-gradient(135deg, #4caf50 0%, #45a049 100%)';
+                        
+                        setTimeout(() => {
+                            sendDrawBtn.textContent = '📤 Enviar Dibujo';
+                            sendDrawBtn.style.background = 'linear-gradient(135deg, #2196f3 0%, #1976d2 100%)';
+                        }, 2000);
+                    } else {
+                        console.error('❌ Error al enviar dibujo:', data.mensaje);
+                        alert('Error: ' + data.mensaje);
+                    }
+                } catch (error) {
+                    console.error('❌ Error en la solicitud:', error);
+                    alert('Error de conexión con el servidor');
+                }
+            });
+        }
+
+        // Event listener para teclas
+        document.addEventListener('keydown', handleKeyPress);
+
+        // ========== FUNCIONES MODO AUTOMÁTICO ==========
+
+        figureButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                figureButtons.forEach(btn => btn.classList.remove('selected'));
+                button.classList.add('selected');
+                selectedFigure = button.getAttribute('data-figure');
+                sendFigureBtn.disabled = false;
+                console.log('Figura seleccionada:', selectedFigure);
+            });
+        });
+
+        sendFigureBtn.addEventListener('click', async () => {
+            if (!selectedFigure || !isConnected) return;
+
+            console.log('🚀 Enviando figura al ESP32:', selectedFigure);
+
+            try {
+                const response = await fetch('/api/comando', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        modo: 'automatico',
+                        figura: selectedFigure
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    console.log('✅ Figura enviada exitosamente:', selectedFigure);
+                    
+                    sendFigureBtn.textContent = '✓ Enviado';
+                    sendFigureBtn.style.background = 'linear-gradient(135deg, #4caf50 0%, #45a049 100%)';
+                    
+                    setTimeout(() => {
+                        sendFigureBtn.textContent = 'Enviar Figura';
+                        sendFigureBtn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                    }, 2000);
+                } else {
+                    console.error('❌ Error al enviar figura:', data.mensaje);
+                    alert('Error: ' + data.mensaje);
+                }
+            } catch (error) {
+                console.error('❌ Error en la solicitud:', error);
+                alert('Error de conexión con el servidor');
+            }
+        });
+
+        // ========== GESTIÓN DE CONEXIÓN Y NAVEGACIÓN ==========
+
+        async function checkConnection() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+                isConnected = data.connected;
+                
+                if (isConnected) {
+                    statusDot.classList.remove('disconnected');
+                    statusDot.classList.add('connected');
+                    statusText.textContent = 'ESP32 Conectada';
+                    lockOverlay.classList.remove('active');
+                    manualBtn.disabled = false;
+                    autoBtn.disabled = false;
+                } else {
+                    statusDot.classList.remove('connected');
+                    statusDot.classList.add('disconnected');
+                    statusText.textContent = 'ESP32 Desconectada';
+                    lockOverlay.classList.add('active');
+                    manualBtn.disabled = true;
+                    autoBtn.disabled = true;
+                }
+            } catch (error) {
+                console.error('Error al verificar conexión:', error);
+                isConnected = false;
+                statusDot.classList.remove('connected');
+                statusDot.classList.add('disconnected');
+                statusText.textContent = 'ESP32 Desconectada';
+                lockOverlay.classList.add('active');
+                manualBtn.disabled = true;
+                autoBtn.disabled = true;
+            }
+        }
+
+        function showPage(page) {
+            if (!isConnected && page !== 'main') {
+                return;
+            }
+
+            mainPage.style.display = 'none';
+            manualPage.classList.remove('active');
+            autoPage.classList.remove('active');
+            homeBtn.classList.remove('visible');
+
+            if (page === 'main') {
+                mainPage.style.display = 'block';
+                selectedFigure = null;
+                figureButtons.forEach(btn => btn.classList.remove('selected'));
+                sendFigureBtn.disabled = true;
+                
+                // Resetear modo manual
+                isDrawing = false;
+                currentX = 110;
+                currentY = 110;
+                path = [];
+            } else if (page === 'manual') {
+                manualPage.classList.add('active');
+                homeBtn.classList.add('visible');
+                
+                setTimeout(() => {
+                    initCanvas();
+                    updateDisplays();
+                }, 100);
+            } else if (page === 'auto') {
+                autoPage.classList.add('active');
+                homeBtn.classList.add('visible');
+            }
+        }
+
+        manualBtn.addEventListener('click', () => {
+            if (isConnected) showPage('manual');
+        });
+        
+        autoBtn.addEventListener('click', () => {
+            if (isConnected) showPage('auto');
+        });
+        
+        homeBtn.addEventListener('click', () => showPage('main'));
+
+        setInterval(checkConnection, 2000);
+        checkConnection();
+        showPage('main');
+    </script>
+</body>
+</html> data-figure="rectangulo">
+                    <div class="figure-icon rectangle-icon"></div>
+                    <span class="figure-name">Rectángulo</span>
+                </button>
+                
+                <button class="figure-button" data-figure="cuadrado">
+                    <div class="figure-icon square-icon"></div>
+                    <span class="figure-name">Cuadrado</span>
+                </button>
+                
+                <button class="figure-button" data-figure="triangulo">
+                    <div class="figure-icon triangle-icon"></div>
+                    <span class="figure-name">Triángulo</span>
+                </button>
+                
+                <button class="figure-button"
